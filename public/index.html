@@ -1,0 +1,128 @@
+<!-- public/index.html -->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Pokedex do Biel</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="background-pokebola"></div>
+  <div class="container">
+    <aside class="sidebar">
+      <h2>Últimos Pesquisados</h2>
+
+      <ul id="historico"></ul>
+    </aside>
+    <main class="conteudo">
+      <h1>Pokedex</h1>
+      <p class="subtitulo">
+        Digite o nome de um Pokémon
+      </p>
+      <div class="busca">
+        <input
+          type="text"
+          id="inputPokemon"
+          placeholder="Ex: pikachu"
+          onkeydown="if(event.key==='Enter') buscar()"
+        />
+        <button onclick="buscar()">Buscar</button>
+      </div>
+      <div id="resultado"></div>
+    </main>
+  </div>
+  <script>
+    async function carregarHistorico() {
+      const resposta = await fetch('/api/historico');
+      const lista = await resposta.json();
+      const ul = document.getElementById('historico');
+      ul.innerHTML = '';
+      if (lista.length === 0) {
+        ul.innerHTML =
+          '<li class="vazio">Nenhum Pokémon</li>';
+        return;
+      }
+      lista.forEach((pokemon) => {
+        ul.innerHTML += `
+          <li onclick="pesquisarHistorico('${pokemon}')">
+            ${pokemon}
+          </li>
+        `;
+      });
+    }
+    function pesquisarHistorico(nome) {
+      document.getElementById('inputPokemon').value = nome;
+      buscar();
+    }
+    async function buscar() {
+      const nome = document
+        .getElementById('inputPokemon')
+        .value
+        .trim();
+      const div =
+        document.getElementById('resultado');
+      if (!nome) {
+        div.innerHTML =
+          '<div class="erro">Digite um nome!</div>';
+        return;
+      }
+      div.innerHTML =
+        '<div class="carregando">Buscando...</div>';
+      try {
+        const resposta =
+          await fetch(`/api/pokemon/${nome}`);
+        const dados = await resposta.json();
+        if (!resposta.ok) {
+          div.innerHTML =
+            `<div class="erro">${dados.erro}</div>`;
+          return;
+        }
+        const tiposHTML = dados.tipos
+          .map(
+            (t) =>
+              `<span class="tipo ${t}">${t}</span>`
+          )
+          .join('');
+        div.innerHTML = `
+          <div class="card">
+            <img
+              src="${dados.imagem}"
+              alt="${dados.nome}"
+            />
+            <h2>${dados.nome}</h2>
+            <p class="numero">
+              #${String(dados.id).padStart(3, '0')}
+            </p>
+            <div class="tipos">
+              ${tiposHTML}
+            </div>
+            <div class="info-grid">
+              <div class="info-item">
+                <div class="label">Altura</div>
+                <div class="value">
+                  ${dados.altura}
+                </div>
+              </div>
+              <div class="info-item">
+                <div class="label">Peso</div>
+                <div class="value">
+                  ${dados.peso}
+                </div>
+              </div>
+            </div>
+            <div class="habilidades">
+              <strong>Habilidades:</strong><br>
+              ${dados.habilidades.join(', ')}
+            </div>
+          </div>
+        `;
+        carregarHistorico();
+      } catch (e) {
+        div.innerHTML =
+          '<div class="erro">Erro ao conectar com o servidor.</div>';
+      }
+    }
+    carregarHistorico();
+  </script>
+</body>
+</html>
